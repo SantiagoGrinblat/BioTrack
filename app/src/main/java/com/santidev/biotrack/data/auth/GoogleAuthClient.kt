@@ -5,6 +5,7 @@ import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.ClearCredentialException
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
@@ -17,10 +18,19 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import kotlin.coroutines.cancellation.CancellationException
 
-class GoogleAuthClient(private val appContext: Context) {
-  
+class GoogleAuthClient(
+  context: Context,
+  private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
+) {
+  private val appContext = context.applicationContext
   private val credentialManager = CredentialManager.create(appContext)
-  private val auth = FirebaseAuth.getInstance()
+  private val signInRequest by lazy {
+    GetCredentialRequest.Builder()
+      .addCredentialOption(
+        GetSignInWithGoogleOption.Builder(appContext.getString(R.string.web_client)).build()
+      )
+      .build()
+  }
   
   val currentUser: FirebaseUser? get() = auth.currentUser
   
@@ -32,36 +42,34 @@ class GoogleAuthClient(private val appContext: Context) {
   }
   
   //activityContext si o si tiene que ser una Activity
-  suspend fun signIn(activityContext: Context): Result<FirebaseUser> {
-    return try {
-      val option = GetSignInWithGoogleOption.Builder(
-        appContext.getString(R.string.web_client)
-      ).build()
-      val request = GetCredentialRequest.Builder()
-        .addCredentialOption(option)
-        .build()
-      
-      val credential = credentialManager.getCredential(activityContext, request).credential
-      if (credential is CustomCredential &&
-        credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
-      ) {
-        val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
-        val firebaseCredential = GoogleAuthProvider.getCredential(idToken, null)
-        val user = auth.signInWithCredential(firebaseCredential).await().user
-        if (user != null) Result.success(user)
-        else Result.failure(IllegalStateException("Usuario nulo"))
-      } else {
-        Result.failure(IllegalStateException("Credencial no soportada"))
-      }
-    } catch (exception: CancellationException) {
-      throw exception
-    } catch (exception: Exception) {
-      Result.failure(exception)
+  suspend fun signIn(activityContext: Context): Result<FirebaseUser> = try {
+    val credential = credentialManager.getCredential(activityContext, signInRequest).credential
+    
+    if (credential !is CustomCredential ||
+      credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+    ) {
+      Result.failure(IllegalStateException("Credencial no soportada"))
+    } else {
+      val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
+      val user = auth
+        .signInWithCredential(GoogleAuthProvider.getCredential(idToken, null))
+        .await()
+        .user
+      user?.let { Result.success(it) }
+        ?: Result.failure(IllegalStateException("Usuario nulo"))
     }
+  } catch (e: CancellationException) {
+    throw e
+  } catch (e: Exception) {
+    Result.failure(e)
   }
   
   suspend fun signOut() {
     auth.signOut()
-    credentialManager.clearCredentialState(ClearCredentialStateRequest())
+    try {
+      credentialManager.clearCredentialState(ClearCredentialStateRequest())
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: ClearCredentialException) {}
   }
 }

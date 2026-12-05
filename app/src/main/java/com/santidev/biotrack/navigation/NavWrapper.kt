@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.santidev.biotrack.data.AppointmentRepository
 import com.santidev.biotrack.data.LabRepository
 import com.santidev.biotrack.data.catalog.CatalogRepository
 import com.santidev.biotrack.data.scanner.LabScanner
@@ -23,6 +24,8 @@ import com.santidev.biotrack.ui.screens.infoScreen.NewLabScreen
 import com.santidev.biotrack.ui.screens.infoScreen.NewLabViewModel
 import com.santidev.biotrack.ui.screens.initialScreen.LabListScreen
 import com.santidev.biotrack.ui.screens.initialScreen.LabListViewModel
+import com.santidev.biotrack.ui.screens.medicalAppointmentsScreen.AppointmentsScreen
+import com.santidev.biotrack.ui.screens.medicalAppointmentsScreen.AppointmentsViewModel
 import com.santidev.biotrack.ui.screens.summaryScreen.DoctorSummaryScreen
 import com.santidev.biotrack.ui.screens.summaryScreen.DoctorSummaryViewModel
 
@@ -63,6 +66,7 @@ fun NavWrapper(authViewModel: AuthViewModel) {
             viewModel = viewModel,
             onNewLab = { backStack.add(Routes.NewLab) },
             onOpenSummary = { backStack.add(Routes.DoctorSummary) },
+            onOpenAppointments = { backStack.add(Routes.AppointmentsSection) },
             onSignOut = authViewModel::signOut,
           )
         }
@@ -87,6 +91,18 @@ fun NavWrapper(authViewModel: AuthViewModel) {
             }
           )
           DoctorSummaryScreen(
+            viewModel = viewModel,
+            onBack = { backStack.removeLastOrNull() }
+          )
+        }
+        entry<Routes.AppointmentsSection> {
+          val viewModel: AppointmentsViewModel = viewModel(
+            key = currentUser.uid,
+            factory = viewModelFactory {
+              initializer { AppointmentsViewModel(currentUser.uid, AppointmentRepository()) }
+            }
+          )
+          AppointmentsScreen(
             viewModel = viewModel,
             onBack = { backStack.removeLastOrNull() }
           )

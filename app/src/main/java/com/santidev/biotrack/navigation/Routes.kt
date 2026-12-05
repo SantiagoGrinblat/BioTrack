@@ -13,4 +13,8 @@ sealed class Routes : NavKey {
   
   @Serializable
   data object DoctorSummary : Routes()
+  
+  
+  @Serializable
+  data object AppointmentsSection: Routes()
 }

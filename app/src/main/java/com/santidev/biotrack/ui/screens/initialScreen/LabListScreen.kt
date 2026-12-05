@@ -3,6 +3,7 @@ package com.santidev.biotrack.ui.screens.initialScreen
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.santidev.biotrack.model.Lab
+import com.santidev.biotrack.ui.composables.HomeActionButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,6 +51,7 @@ fun LabListScreen(
   viewModel: LabListViewModel,
   onNewLab: () -> Unit,
   onOpenSummary: () -> Unit,
+  onOpenAppointments: () -> Unit,
   onSignOut: () -> Unit,
 ) {
   val labs by viewModel.labs.collectAsStateWithLifecycle()
@@ -136,55 +140,63 @@ fun LabListScreen(
     }
   ) { padding ->
     val list = labs
-    when {
-      list == null -> Box(
-        modifier = Modifier
-          .fillMaxSize()
-          .padding(padding),
-        contentAlignment = Alignment.Center
-      ) { CircularProgressIndicator() }
+    Column(
+      modifier = Modifier
+        .fillMaxSize()
+        .padding(padding)
+    ) {
+      HomeActionButton(
+        text = "Mis turnos",
+        onClick = { viewModel.cancelSelection(); onOpenAppointments() },
+        modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp),
+      )
       
-      list.isEmpty() -> Box(
-        modifier = Modifier
-          .fillMaxSize()
-          .padding(padding)
-          .padding(16.dp),
-        contentAlignment = Alignment.Center
-      ) {
-        Text(
-          text = "Todavía no hay laboratorios.\nTocá \"Nuevo laboratorio\" para empezar.",
-          style = MaterialTheme.typography.titleMedium,
-          textAlign = TextAlign.Center
-        )
-      }
-      
-      else -> LazyColumn(
-        modifier = Modifier
-          .fillMaxSize()
-          .padding(padding),
-        contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 96.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-      ) {
-        if (!viewModel.selectionMode) {
-          item {
-            FilledTonalButton(
-              onClick = onOpenSummary,
-              modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-            ) {
-              Text("Resumen para el médico", style = MaterialTheme.typography.titleLarge)
+      when {
+        list == null -> Box(
+          modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f),
+          contentAlignment = Alignment.Center
+        ) { CircularProgressIndicator() }
+        
+        list.isEmpty() -> Box(
+          modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f)
+            .padding(16.dp),
+          contentAlignment = Alignment.Center
+        ) {
+          Text(
+            text = "Todavía no hay laboratorios.\nTocá \"Nuevo laboratorio\" para empezar.",
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center
+          )
+        }
+        
+        else -> LazyColumn(
+          modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f),
+          contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 96.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+          if (!viewModel.selectionMode) {
+            item {
+              HomeActionButton(
+                text = "Resumen para el médico",
+                onClick = onOpenSummary,
+              )
             }
           }
-        }
-        items(list, key = { it.id }) { lab ->
-          LabCard(
-            lab = lab,
-            selectionMode = viewModel.selectionMode,
-            selected = lab.id in viewModel.selectedIds,
-            onSelectedChange = { viewModel.toggle(lab.id, it) },
-            onEdit = { index -> editing = lab to index }
-          )
+          items(list, key = { it.id }) { lab ->
+            LabCard(
+              lab = lab,
+              selectionMode = viewModel.selectionMode,
+              selected = lab.id in viewModel.selectedIds,
+              onSelectedChange = { viewModel.toggle(lab.id, it) },
+              onEdit = { index -> editing = lab to index }
+            )
+          }
         }
       }
     }
